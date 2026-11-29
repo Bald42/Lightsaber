@@ -40,6 +40,10 @@ namespace Lightsaber.Cheats
 			AddOption("Интервал стрельбы", () => _settings.FireInterval, value => _settings.FireInterval = value);
 			AddOption("Скорость снаряда", () => _settings.ProjectileSpeed, value => _settings.ProjectileSpeed = value);
 			AddOption("Разброс отбития", () => _settings.ReflectSpread, value => _settings.ReflectSpread = value);
+			AddOption("Отбитие всегда в бота", () => _settings.AlwaysHitDroneOnDeflect,
+				value => _settings.AlwaysHitDroneOnDeflect = value);
+			AddOption("Автоблок за игрока", () => _settings.AutoDeflectPlayerHits,
+				value => _settings.AutoDeflectPlayerHits = value);
 		}
 
 		private void ResetDuel()

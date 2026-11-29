@@ -1043,6 +1043,7 @@ GameObject:
   - component: {fileID: 1982944990}
   - component: {fileID: 1982944995}
   - component: {fileID: 1982944996}
+  - component: {fileID: 1982944997}
   m_Layer: 0
   m_Name: Drone
   m_TagString: Drone
@@ -1123,6 +1124,19 @@ MonoBehaviour:
   - {fileID: 494488118}
   _droneHitMaterial: {fileID: 2100000, guid: 3e145f9022c0fa94f867ef21d163a35f, type: 2}
   _playerVignetteImage: {fileID: 789764250}
+--- !u!114 &1982944997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1982944989}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60e75ea55c4e0f842b0604b0c929f577, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  targetRole: 1
 --- !u!1 &2041709580
 GameObject:
   m_ObjectHideFlags: 0

@@ -45,6 +45,7 @@ namespace Lightsaber.Network
 
 			if (modelInstance.TryGetComponent(out _saberView))
 			{
+				_saberView.SetFeedbackReceiver(GetComponent<SaberFeedbackNetwork>());
 				_saberView.Register();
 			}
 		}

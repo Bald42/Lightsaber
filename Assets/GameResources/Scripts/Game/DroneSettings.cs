@@ -33,5 +33,13 @@ namespace Lightsaber.Game
 		// Урон за одно попадание.
 		[field: SerializeField] public int DamageToDrone { get; set; } = 1;
 		[field: SerializeField] public int DamageToPlayer { get; set; } = 1;
+
+		// Чит: отбитый снаряд догоняет дрона каждый кадр вместо разового прицеливания —
+		// промах при отбитии становится невозможен (см. Projectile.FixedUpdate).
+		[field: SerializeField] public bool AlwaysHitDroneOnDeflect { get; set; } = false;
+
+		// Чит: снаряд, долетевший до игрока без отбития, не наносит урон, а разворачивается на
+		// дрона — как будто игрок всё-таки отбил (см. Projectile.OnTriggerEnter).
+		[field: SerializeField] public bool AutoDeflectPlayerHits { get; set; } = false;
 	}
 }

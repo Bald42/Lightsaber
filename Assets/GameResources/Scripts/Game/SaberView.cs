@@ -16,6 +16,7 @@ namespace Lightsaber.Game
 		public Quaternion LastProcessedRotation { get; private set; } = Quaternion.identity;
 		public bool IsFrozen { get; set; }
 		public bool IsCalibrated { get; private set; }
+		public ISaberFeedbackReceiver Feedback { get; private set; }
 
 		[Inject] private SaberSettings _settings;
 		[Inject] private ISaberPlayerRegistry _registry;
@@ -107,6 +108,11 @@ namespace Lightsaber.Game
 		public void Register()
 		{
 			_registry.Register(this);
+		}
+
+		public void SetFeedbackReceiver(ISaberFeedbackReceiver feedbackReceiver)
+		{
+			Feedback = feedbackReceiver;
 		}
 
 		public void Calibrate()

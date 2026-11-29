@@ -21,6 +21,7 @@ namespace Lightsaber.Game
 		private const string PLAYER_TAG = "Player";
 
 		[Inject] private IDroneDuelManager _duelManager;
+		[Inject] private DroneSettings _settings;
 
 		private Rigidbody _rigidbody;
 		private Transform _droneTransform;
@@ -39,6 +40,11 @@ namespace Lightsaber.Game
 
 		private void FixedUpdate()
 		{
+			if (_isReflected && _settings.AlwaysHitDroneOnDeflect)
+			{
+				_targetPosition = _droneTransform.position;
+			}
+
 			Vector3 toTarget = _targetPosition - transform.position;
 
 			if (toTarget.magnitude <= HIT_DISTANCE)
@@ -47,7 +53,10 @@ namespace Lightsaber.Game
 				return;
 			}
 
-			transform.rotation = Quaternion.LookRotation(toTarget);
+			// Кинематический Rigidbody — поворот тоже через Move*, не напрямую в transform (как и
+			// у SaberView), иначе при резкой смене направления (погоня за ботом) MovePosition
+			// перестаёт двигать тело — см. грабли в docs/features/7_SaberFeedback.md.
+			_rigidbody.MoveRotation(Quaternion.LookRotation(toTarget));
 			_rigidbody.MovePosition(transform.position + toTarget.normalized * _speed * Time.fixedDeltaTime);
 		}
 
@@ -57,6 +66,7 @@ namespace Lightsaber.Game
 			{
 				_isReflected = true;
 				_targetPosition = _droneTransform.position + Random.insideUnitSphere * _reflectSpread;
+				_duelManager.Deflect();
 				return;
 			}
 
@@ -69,6 +79,16 @@ namespace Lightsaber.Game
 
 			if (!_isReflected && other.CompareTag(PLAYER_TAG))
 			{
+				// Чит "Автоблок за игрока" (DroneCheatTab): вместо урона — тот же разворот на
+				// дрона, что и при реальном отбитии клинком.
+				if (_settings.AutoDeflectPlayerHits)
+				{
+					_isReflected = true;
+					_targetPosition = _droneTransform.position + Random.insideUnitSphere * _reflectSpread;
+					_duelManager.Deflect();
+					return;
+				}
+
 				_duelManager.DamagePlayer();
 				Destroy(gameObject);
 			}

@@ -40,6 +40,9 @@ namespace Lightsaber.Core
 			Container.BindInstance(_droneSettings).AsSingle();
 			Container.BindInterfacesAndSelfTo<DroneDuelManager>().AsSingle();
 
+			// Фидбек меча на телефон (вибрация) — слушает события дуэли, сеть сама не трогает
+			Container.BindInterfacesAndSelfTo<SaberFeedbackManager>().AsSingle();
+
 			// 4. Биндим AppLauncherReadOnly ПОСЛЕДНИМ
 			// Он гарантированно вызовется после того, как заинитятся все менеджеры выше
 			Container

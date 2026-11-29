@@ -13,6 +13,7 @@ namespace Lightsaber.Game
 
 		public event Action DroneDamaged;
 		public event Action PlayerDamaged;
+		public event Action Deflected;
 
 		private readonly DroneSettings _settings;
 
@@ -34,6 +35,14 @@ namespace Lightsaber.Game
 			PlayerHp = Math.Max(0, PlayerHp - _settings.DamageToPlayer);
 			PlayerDamaged?.Invoke();
 			Debug.Log($"[DroneDuel] Игрок получил урон, HP: {PlayerHp}");
+		}
+
+		// Момент касания клинка снарядом — раньше и чаще, чем DamageDrone (отбитый снаряд ещё
+		// может промахнуться по дрону). Фидбек меча (вибрация/вспышка) слушает именно это событие.
+		public void Deflect()
+		{
+			Deflected?.Invoke();
+			Debug.Log("[DroneDuel] Меч отбил снаряд");
 		}
 
 		// Для чита «Добить» — выставить HP напрямую, без привязки к DamageToDrone/DamageToPlayer.

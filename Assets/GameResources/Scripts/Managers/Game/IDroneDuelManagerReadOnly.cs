@@ -9,5 +9,6 @@ namespace Lightsaber.Game
 
 		event Action DroneDamaged;
 		event Action PlayerDamaged;
+		event Action Deflected;
 	}
 }
