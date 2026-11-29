@@ -23,7 +23,6 @@ namespace Lightsaber.Network
 			set => PlayerPrefs.SetInt(FLASH_KEY, value ? 1 : 0);
 		}
 
-		// Звук пока нигде не проигрывается — задел под SaberFeedbackNetwork, когда он появится.
 		public static bool IsSoundEnabled
 		{
 			get => PlayerPrefs.GetInt(SOUND_KEY, 1) == 1;

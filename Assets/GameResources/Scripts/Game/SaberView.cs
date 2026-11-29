@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using Zenject;
 
@@ -16,6 +17,7 @@ namespace Lightsaber.Game
 		public Quaternion LastProcessedRotation { get; private set; } = Quaternion.identity;
 		public bool IsFrozen { get; set; }
 		public bool IsCalibrated { get; private set; }
+		public bool IsIgnited { get; private set; } = true;
 		public ISaberFeedbackReceiver Feedback { get; private set; }
 
 		[Inject] private SaberSettings _settings;
@@ -24,19 +26,26 @@ namespace Lightsaber.Game
 		// Не цель поворота — нужен только чтобы не прятать клинок при "Show phone model".
 		[SerializeField] private Transform _bladeTransform;
 
+		// Отдельный родитель над _bladeTransform, сдвинутый в рукоять — скейлим по Y только его,
+		// чтобы лезвие выезжало из рукояти, а не росло от середины в обе стороны.
+		[SerializeField] private Transform _bladePivotTransform;
+
 		private const float TRANSIENT_HINT_SECONDS = 2f;
+		private const float IGNITE_ANIMATION_SECONDS = 0.25f;
 
 		// Первые пакеты после Input.gyro.enabled = true (SaberPlayerNetwork) гироскоп ещё не
 		// устоялся (сенсор-фьюжн Android не успевает сойтись) — калибровка по ним вслепую
 		// может промахнуться. Ждём немного перед первой попыткой автокалибровки.
 		private const float AUTO_CALIBRATION_DELAY_SECONDS = 0.3f;
 		private const string NOT_CALIBRATED_HINT = "Не откалибровано: телефон на стол экраном вверх, " +
-			"динамиком к монитору, пробел (кликни в окно Game) или Calibrate в читах";
+			"динамиком к монитору, или Calibrate в читах";
 		private const string FAILED_HINT = "Калибровка не прошла: клинок почти вертикальный, положи телефон на стол";
 		private const string SUCCESS_HINT = "Откалибровано";
 
 		private SaberRotationProcessor _processor;
 		private Rigidbody _rigidbody;
+		private Collider _bladeCollider;
+		private Coroutine _igniteCoroutine;
 		private bool _hasAutoCalibrated;
 		private float _firstPacketTime = -1f;
 		private GUIStyle _hintStyle;
@@ -65,15 +74,17 @@ namespace Lightsaber.Game
 			_rigidbody.MoveRotation(smoothed);
 		}
 
-		// Временное упрощение теста калибровки: пробел на хосте — тот же эффект, что кнопка
-		// "Calibrate" в чите. Лежит здесь, а не в SaberPlayerNetwork, т.к. SaberView существует
-		// только на хосте (есть физическая клавиатура), а SaberPlayerNetwork — сетевой компонент
-		// телефона, его Update обрабатывает ввод именно на клиенте.
+		// Временное упрощение ввода: пробел на хосте включает/выключает клинок (в идеале — свайп
+		// или кнопка громкости с телефона, см. docs/IDEAS.md, но это отдельная и непростая
+		// механика). Калибровка на Space больше не висит — она либо автоматическая, либо через
+		// "Calibrate" в чите (SaberCheatTab), поэтому клавиша освободилась без потери функции.
+		// Лежит здесь, а не в SaberPlayerNetwork, т.к. SaberView существует только на хосте (есть
+		// физическая клавиатура), а SaberPlayerNetwork — сетевой компонент телефона.
 		private void Update()
 		{
 			if (Input.GetKeyDown(KeyCode.Space))
 			{
-				Calibrate();
+				ToggleIgnition();
 			}
 		}
 
@@ -194,6 +205,59 @@ namespace Lightsaber.Game
 			}
 
 			return IsCalibrated ? null : NOT_CALIBRATED_HINT;
+		}
+
+		// Коллайдер выключаем сразу, а не по концу анимации — для прототипа не важно, что на
+		// середине выезда клинок уже/еще не блокирует: геймплейных последствий не считаем.
+		// Пока крутится анимация (_igniteCoroutine != null) — повторный тоггл игнорируем, иначе
+		// повторное нажатие (пробел или чит) обрывает анимацию на середине и запускает реверс.
+		public void ToggleIgnition()
+		{
+			if (_igniteCoroutine != null)
+			{
+				return;
+			}
+
+			IsIgnited = !IsIgnited;
+
+			_bladeCollider ??= _bladeTransform != null ? _bladeTransform.GetComponent<Collider>() : null;
+			if (_bladeCollider != null)
+			{
+				_bladeCollider.enabled = IsIgnited;
+			}
+
+			_igniteCoroutine = StartCoroutine(AnimateIgnition(IsIgnited));
+
+			Feedback?.Notify(IsIgnited ? SaberFeedbackEvent.PowerOn : SaberFeedbackEvent.PowerOff);
+		}
+
+		// Скейлим только Y у _bladePivotTransform (родитель _bladeTransform, сдвинутый в основание
+		// клинка) — лезвие выезжает из рукояти, толщина (X/Z) не меняется.
+		private IEnumerator AnimateIgnition(bool isIgnited)
+		{
+			if (_bladePivotTransform == null)
+			{
+				_igniteCoroutine = null;
+				yield break;
+			}
+
+			float from = _bladePivotTransform.localScale.y;
+			float to = isIgnited ? 1f : 0f;
+			float elapsed = 0f;
+
+			while (elapsed < IGNITE_ANIMATION_SECONDS)
+			{
+				elapsed += Time.deltaTime;
+				Vector3 scale = _bladePivotTransform.localScale;
+				scale.y = Mathf.Lerp(from, to, elapsed / IGNITE_ANIMATION_SECONDS);
+				_bladePivotTransform.localScale = scale;
+				yield return null;
+			}
+
+			Vector3 finalScale = _bladePivotTransform.localScale;
+			finalScale.y = to;
+			_bladePivotTransform.localScale = finalScale;
+			_igniteCoroutine = null;
 		}
 	}
 }

@@ -25,6 +25,13 @@ namespace Lightsaber.Cheats
 				value => SaberFeedbackPrefs.IsFlashEnabled = value);
 			AddOption("Звук", () => SaberFeedbackPrefs.IsSoundEnabled,
 				value => SaberFeedbackPrefs.IsSoundEnabled = value);
+
+			AddOption("Порог вжуха, °/с", () => SaberFeedbackPlayer.SwingMinSpeedDegPerSec,
+				value => SaberFeedbackPlayer.SwingMinSpeedDegPerSec = value);
+			AddOption("Потолок громкости вжуха, °/с", () => SaberFeedbackPlayer.SwingMaxSpeedDegPerSec,
+				value => SaberFeedbackPlayer.SwingMaxSpeedDegPerSec = value);
+			AddOption("Громкость фидбека (множитель)", () => SaberFeedbackPlayer.VolumeMultiplier,
+				value => SaberFeedbackPlayer.VolumeMultiplier = value);
 		}
 	}
 }

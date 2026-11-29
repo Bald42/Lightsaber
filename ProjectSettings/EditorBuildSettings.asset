@@ -14,4 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/GameScene.unity
     guid: 71a05f6e10076b840b6dd2257f482334
+  - enabled: 1
+    path: Assets/Scenes/TestLightsaber.unity
+    guid: c352aca301fbaeb41bd3ce2229e409f5
   m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0
