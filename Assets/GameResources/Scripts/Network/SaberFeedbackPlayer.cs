@@ -15,21 +15,31 @@ namespace Lightsaber.Network
 
 		// Не const, а статические поля — чтобы крутить вживую из чита (FeedbackCheatTab) без
 		// пересборки, прямо на реальном телефоне. Стартовые значения — не финал.
-		// Порог, выше которого скорость взмаха вообще считается "вжухом".
-		public static float SwingMinSpeedDegPerSec { get; set; } = 60f;
-		// Скорость, при которой вжух уже играет на полной громкости. Было 720 (2 оборота в
-		// секунду) — по логам с реального телефона обычные взмахи дают 60-90°/с, что рядом с таким
-		// потолком давало громкость в районе 5% (на слух — тишина).
-		public static float SwingMaxSpeedDegPerSec { get; set; } = 300f;
+		// Порог, выше которого скорость взмаха вообще считается "вжухом". 2026-11-30: 60 → 120,
+		// подобрано Александром вживую на реальном телефоне.
+		public static float SwingMinSpeedDegPerSec { get; set; } = 120f;
+		// Скорость, при которой вжух уже играет на полной громкости. Было 720, потом 300 (2 и
+		// меньше оборота в секунду) — по логам с реального телефона обычные взмахи дают 60-90°/с,
+		// и даже с 300 громкость на обычном взмахе была в районе 15% (на слух — тишина). Сам семпл
+		// (swing_whoosh.wav) поднимать больше нельзя — он уже у 0дБ по пику, выше — клиппинг.
+		public static float SwingMaxSpeedDegPerSec { get; set; } = 150f;
 		// Общий множитель громкости фидбека (гул + вжух + разовые звуки) — семплы сами по себе
 		// тихие (hum_loop.wav был записан на −52дБ в среднем, см. 7_SaberFeedback.md), и даже на
 		// максимальной громкости телефона еле слышны. Пока правим множителем, не трогая исходники
-		// повторно на каждую жалобу.
-		public static float VolumeMultiplier { get; set; } = 1f;
+		// повторно на каждую жалобу. 2026-11-30: 1 → 4, подобрано Александром вживую на реальном
+		// телефоне.
+		public static float VolumeMultiplier { get; set; } = 4f;
 		// Гистерезис: новый "вжух" разрешаем только после того, как скорость упала заметно ниже
 		// порога срабатывания — иначе на скорости, дрожащей около порога, звук бы сыпался почти
 		// каждый кадр.
 		private const float SWING_RESET_SPEED_DEG_PER_SEC = 40f;
+		// Вторая, независимая причина перевзвести вжух — время. Без неё долгое вращение на ровной
+		// скорости выше SWING_RESET (например, крутишь мышь не останавливаясь) даёт только один
+		// вжух на весь замах, пока скорость не упадёт — см. обсуждение в DEVLOG. С таймером вжух
+		// повторяется с этим интервалом, даже если скорость не падает. Не const — крутим вживую
+		// из чита (FeedbackCheatTab), как и остальные параметры вжуха выше. 2026-11-30: 0.2 → 0.4,
+		// подобрано Александром вживую на реальном телефоне.
+		public static float SwingRetriggerCooldownSeconds { get; set; } = 0.4f;
 		// Громкость не даём упасть совсем до нуля — даже взмах на самом пороге должен быть слышен,
 		// иначе кажется, что вжух не сработал (хотя по логу он сработал).
 		private const float SWING_MIN_VOLUME = 0.3f;
@@ -49,6 +59,7 @@ namespace Lightsaber.Network
 		private bool _isIgnited = true;
 		private float _smoothedSwingSpeedDegPerSec;
 		private bool _canTriggerSwing = true;
+		private float _lastSwingTriggerTime = float.NegativeInfinity;
 
 		// На реальном телефоне скорость взмаха берём из Input.gyro.rotationRate — так и остаётся
 		// по умолчанию (null). В TestLightsaber-сцене на хосте/редакторе настоящего гироскопа нет,
@@ -164,11 +175,13 @@ namespace Lightsaber.Network
 				_swingAudioSource.pitch = Mathf.Lerp(SWING_MIN_PITCH, SWING_MAX_PITCH, speedFraction);
 				_swingAudioSource.PlayOneShot(_swingAudioSource.clip, volume);
 				_canTriggerSwing = false;
+				_lastSwingTriggerTime = Time.time;
 				Debug.Log($"<color=green>[SaberFeedbackPlayer] Вжух сработал: скорость=" +
 					$"{_smoothedSwingSpeedDegPerSec:F0}°/с, громкость={volume:F2}, " +
 					$"pitch={_swingAudioSource.pitch:F2}</color>");
 			}
-			else if (!_canTriggerSwing && _smoothedSwingSpeedDegPerSec <= SWING_RESET_SPEED_DEG_PER_SEC)
+			else if (!_canTriggerSwing && (_smoothedSwingSpeedDegPerSec <= SWING_RESET_SPEED_DEG_PER_SEC ||
+				Time.time - _lastSwingTriggerTime >= SwingRetriggerCooldownSeconds))
 			{
 				_canTriggerSwing = true;
 				Debug.Log($"[SaberFeedbackPlayer] Вжух взведён заново: скорость={_smoothedSwingSpeedDegPerSec:F0}°/с");
