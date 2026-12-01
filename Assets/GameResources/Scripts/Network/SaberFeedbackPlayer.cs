@@ -26,9 +26,15 @@ namespace Lightsaber.Network
 		// Общий множитель громкости фидбека (гул + вжух + разовые звуки) — семплы сами по себе
 		// тихие (hum_loop.wav был записан на −52дБ в среднем, см. 7_SaberFeedback.md), и даже на
 		// максимальной громкости телефона еле слышны. Пока правим множителем, не трогая исходники
-		// повторно на каждую жалобу. 2026-11-30: 1 → 4, подобрано Александром вживую на реальном
-		// телефоне.
-		public static float VolumeMultiplier { get; set; } = 4f;
+		// повторно на каждую жалобу. 2026-11-30: пробовали поднять до 4 вживую на телефоне — пик
+		// есть у всех четырёх клипов фидбека (deflect_hit, power_on, hum_loop, swing_whoosh — от
+		// −1.7 до 0дБ), ×4 клиппинговало все разом. Откатили обратно на 1.
+		public static float VolumeMultiplier { get; set; } = 1f;
+		// Отдельный множитель только для вжуха (не общий VolumeMultiplier выше) — Александр явно
+		// выбрал громче, с хрипом от клиппинга, вместо тихого и чистого (2026-11-30, вживую на
+		// телефоне). Остальные три звука (гул/удар/вкл-выкл) этот множитель не трогает — они
+		// остаются чистыми на VolumeMultiplier=1.
+		public static float SwingVolumeMultiplier { get; set; } = 4f;
 		// Гистерезис: новый "вжух" разрешаем только после того, как скорость упала заметно ниже
 		// порога срабатывания — иначе на скорости, дрожащей около порога, звук бы сыпался почти
 		// каждый кадр.
@@ -162,7 +168,12 @@ namespace Lightsaber.Network
 				return;
 
 			Vector3 rotationRate = RotationRateOverride ?? Input.gyro.rotationRate;
-			float rawSpeedDegPerSec = _isIgnited ? rotationRate.magnitude * Mathf.Rad2Deg : 0f;
+			// Ось Y сырого гироскопа — кручение телефона вокруг своей длинной оси (как штопор),
+			// не взмах. Проверено логами на реальном телефоне 2026-12-01 (см. DEVLOG): кручение
+			// даёт большую Y и маленькие X/Z, настоящий взмах — наоборот, большой X (иногда Z) и
+			// маленькую Y. Поэтому для скорости вжуха считаем только X/Z, Y не учитываем совсем.
+			Vector3 swingRotationRate = new Vector3(rotationRate.x, 0f, rotationRate.z);
+			float rawSpeedDegPerSec = _isIgnited ? swingRotationRate.magnitude * Mathf.Rad2Deg : 0f;
 			float lerpFactor = 1f - Mathf.Exp(-Time.deltaTime / SWING_SMOOTHING_SECONDS);
 			_smoothedSwingSpeedDegPerSec = Mathf.Lerp(_smoothedSwingSpeedDegPerSec, rawSpeedDegPerSec, lerpFactor);
 
@@ -171,14 +182,21 @@ namespace Lightsaber.Network
 			{
 				float speedFraction = Mathf.Clamp01(Mathf.InverseLerp(SwingMinSpeedDegPerSec,
 					SwingMaxSpeedDegPerSec, _smoothedSwingSpeedDegPerSec));
-				float volume = Mathf.Lerp(SWING_MIN_VOLUME, 1f, speedFraction) * VolumeMultiplier;
+				float volume = Mathf.Lerp(SWING_MIN_VOLUME, 1f, speedFraction) * SwingVolumeMultiplier;
 				_swingAudioSource.pitch = Mathf.Lerp(SWING_MIN_PITCH, SWING_MAX_PITCH, speedFraction);
 				_swingAudioSource.PlayOneShot(_swingAudioSource.clip, volume);
 				_canTriggerSwing = false;
 				_lastSwingTriggerTime = Time.time;
+				// Временно: сырые оси в лог — решаем, какую из них (X/Y/Z) исключить из расчёта
+				// скорости вжуха, чтобы кручение телефона вокруг своей оси не считалось взмахом
+				// (2026-12-01, см. DEVLOG). Raw-фрейм гироскопа, а не Unity-оси — поэтому не
+				// гадаем, какая именно ось это "Y" у Александра, а смотрим в логе на реальном
+				// телефоне, какая ось спокойна при настоящем взмахе и шумит при кручении на месте.
+				Vector3 rawDegPerSec = rotationRate * Mathf.Rad2Deg;
 				Debug.Log($"<color=green>[SaberFeedbackPlayer] Вжух сработал: скорость=" +
 					$"{_smoothedSwingSpeedDegPerSec:F0}°/с, громкость={volume:F2}, " +
-					$"pitch={_swingAudioSource.pitch:F2}</color>");
+					$"pitch={_swingAudioSource.pitch:F2}, сырые оси(x,y,z)=" +
+					$"{rawDegPerSec.x:F0},{rawDegPerSec.y:F0},{rawDegPerSec.z:F0}</color>");
 			}
 			else if (!_canTriggerSwing && (_smoothedSwingSpeedDegPerSec <= SWING_RESET_SPEED_DEG_PER_SEC ||
 				Time.time - _lastSwingTriggerTime >= SwingRetriggerCooldownSeconds))

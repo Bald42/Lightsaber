@@ -395,6 +395,6 @@ MonoBehaviour:
   _audioSource: {fileID: 310183702862291709}
   _humAudioSource: {fileID: 95286106978002323}
   _swingAudioSource: {fileID: 5780198493012957849}
-  _deflectedClip: {fileID: 8300000, guid: 76c146b2670fe0a4594c9b882532c127, type: 3}
+  _deflectedClip: {fileID: 8300000, guid: 2475d289258b1a64c823ac7455d92b6a, type: 3}
   _powerOnClip: {fileID: 8300000, guid: e615dc0788caafb41b5da8202a61fa97, type: 3}
   _powerOffClip: {fileID: 8300000, guid: e615dc0788caafb41b5da8202a61fa97, type: 3}

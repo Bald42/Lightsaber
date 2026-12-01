@@ -32,6 +32,8 @@ namespace Lightsaber.Cheats
 				value => SaberFeedbackPlayer.SwingMaxSpeedDegPerSec = value);
 			AddOption("Громкость фидбека (множитель)", () => SaberFeedbackPlayer.VolumeMultiplier,
 				value => SaberFeedbackPlayer.VolumeMultiplier = value);
+			AddOption("Громкость вжуха (множитель)", () => SaberFeedbackPlayer.SwingVolumeMultiplier,
+				value => SaberFeedbackPlayer.SwingVolumeMultiplier = value);
 			AddOption("Кулдаун перевзвода вжуха, с", () => SaberFeedbackPlayer.SwingRetriggerCooldownSeconds,
 				value => SaberFeedbackPlayer.SwingRetriggerCooldownSeconds = value);
 		}

@@ -6,7 +6,8 @@ using Zenject;
 namespace Lightsaber.Game
 {
 	// Фидбек по урону без цифр (см. docs/features/6_DroneDuel.md, п.7): дрон мигает красным,
-	// у игрока — красная виньетка на экране. Конца дуэли нет — это чисто "попадание засчиталось".
+	// у игрока — красная виньетка на экране и случайный стон. Конца дуэли нет — это чисто
+	// "попадание засчиталось".
 	public class DroneDuelView : MonoBehaviour
 	{
 		private const float DRONE_FLASH_SECONDS = 0.15f;
@@ -18,10 +19,13 @@ namespace Lightsaber.Game
 		[SerializeField] private Renderer[] _droneRenderers;
 		[SerializeField] private Material _droneHitMaterial;
 		[SerializeField] private Image _playerVignetteImage;
+		[SerializeField] private AudioSource playerHurtAudioSource;
+		[SerializeField] private AudioClip[] playerHurtClips;
 
 		private Material[] _droneOriginalMaterials;
 		private Coroutine _droneFlashRoutine;
 		private Coroutine _vignetteRoutine;
+		private int _lastHurtClipIndex;
 
 		private void Awake()
 		{
@@ -62,6 +66,18 @@ namespace Lightsaber.Game
 			}
 
 			_vignetteRoutine = StartCoroutine(VignetteFadeRoutine());
+			PlayRandomHurtClip();
+		}
+
+		// Сдвиг от прошлого клипа минимум на 1 — один и тот же стон не играет дважды подряд.
+		// Play, а не PlayOneShot: новый стон обрывает прошлый, голос не накладывается сам на себя.
+		private void PlayRandomHurtClip()
+		{
+			int offset = Random.Range(1, playerHurtClips.Length);
+			_lastHurtClipIndex = (_lastHurtClipIndex + offset) % playerHurtClips.Length;
+
+			playerHurtAudioSource.clip = playerHurtClips[_lastHurtClipIndex];
+			playerHurtAudioSource.Play();
 		}
 
 		private IEnumerator DroneFlashRoutine()

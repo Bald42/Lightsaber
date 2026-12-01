@@ -1044,6 +1044,7 @@ GameObject:
   - component: {fileID: 1982944995}
   - component: {fileID: 1982944996}
   - component: {fileID: 1982944997}
+  - component: {fileID: 1982944998}
   m_Layer: 0
   m_Name: Drone
   m_TagString: Drone
@@ -1124,6 +1125,19 @@ MonoBehaviour:
   - {fileID: 494488118}
   _droneHitMaterial: {fileID: 2100000, guid: 3e145f9022c0fa94f867ef21d163a35f, type: 2}
   _playerVignetteImage: {fileID: 789764250}
+  playerHurtAudioSource: {fileID: 1982944998}
+  playerHurtClips:
+  - {fileID: 8300000, guid: ed402ee93920ff744a80bae94e21ab16, type: 3}
+  - {fileID: 8300000, guid: 3750a5dada2a0364692924d96324a437, type: 3}
+  - {fileID: 8300000, guid: 35a19607155f6264bb21fc9d67c3c3c6, type: 3}
+  - {fileID: 8300000, guid: 64599db6b4a34c745b9a27848ccb4445, type: 3}
+  - {fileID: 8300000, guid: fb1c579d0fa01d54591a92f3c65f5e1a, type: 3}
+  - {fileID: 8300000, guid: acbf9ebb907e91e4b9b4625f0ce6c531, type: 3}
+  - {fileID: 8300000, guid: 36f12251a300207468228f3d20339633, type: 3}
+  - {fileID: 8300000, guid: 673f65d0a28fa4146b5565ad06df1d72, type: 3}
+  - {fileID: 8300000, guid: be451fa7ee080ff4986eead7fad9bbb1, type: 3}
+  - {fileID: 8300000, guid: cc7af850e18c16a46905c0c4ee813ad6, type: 3}
+  - {fileID: 8300000, guid: a134c569030c2e34797b755d4e8652d8, type: 3}
 --- !u!114 &1982944997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1137,6 +1151,103 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetRole: 1
+--- !u!82 &1982944998
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1982944989}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &2041709580
 GameObject:
   m_ObjectHideFlags: 0
