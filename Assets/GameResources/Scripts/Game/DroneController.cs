@@ -20,6 +20,11 @@ namespace Lightsaber.Game
 		[SerializeField] private Transform _playerTarget;
 		[SerializeField] private Projectile _projectilePrefab;
 
+		// Отдельный AudioSource, не тот, что у стона в DroneDuelView: тот играет через Play() и
+		// оборвал бы выстрел.
+		[SerializeField] private AudioSource shotAudioSource;
+		[SerializeField] private AudioClip shotClip;
+
 		// Точка вылета снаряда — дочерний объект Emitter. Весь дрон разворачивается к игроку
 		// в Update(), поэтому эмиттер (он смотрит вперёд по локальному Z) всегда оказывается
 		// на стороне, обращённой к игроку.
@@ -85,6 +90,7 @@ namespace Lightsaber.Game
 			_container.InjectGameObject(projectile.gameObject);
 			projectile.Launch(_playerTarget, transform, _settings.ProjectileSpeed, _settings.ReflectSpread,
 				_settings.AimSpread);
+			shotAudioSource.PlayOneShot(shotClip);
 		}
 
 		private Vector3 RandomPointInZone()

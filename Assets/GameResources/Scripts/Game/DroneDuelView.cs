@@ -5,7 +5,7 @@ using Zenject;
 
 namespace Lightsaber.Game
 {
-	// Фидбек по урону без цифр (см. docs/features/6_DroneDuel.md, п.7): дрон мигает красным,
+	// Фидбек по урону без цифр (см. docs/features/6_DroneDuel.md, п.7): дрон мигает красным и звучит,
 	// у игрока — красная виньетка на экране и случайный стон. Конца дуэли нет — это чисто
 	// "попадание засчиталось".
 	public class DroneDuelView : MonoBehaviour
@@ -21,6 +21,8 @@ namespace Lightsaber.Game
 		[SerializeField] private Image _playerVignetteImage;
 		[SerializeField] private AudioSource playerHurtAudioSource;
 		[SerializeField] private AudioClip[] playerHurtClips;
+		[SerializeField] private AudioSource droneHurtAudioSource;
+		[SerializeField] private AudioClip droneHurtClip;
 
 		private Material[] _droneOriginalMaterials;
 		private Coroutine _droneFlashRoutine;
@@ -56,6 +58,7 @@ namespace Lightsaber.Game
 			}
 
 			_droneFlashRoutine = StartCoroutine(DroneFlashRoutine());
+			droneHurtAudioSource.PlayOneShot(droneHurtClip);
 		}
 
 		private void PlayerDamagedHandle()
