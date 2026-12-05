@@ -30,6 +30,7 @@ namespace Lightsaber.Cheats
 
 			AddOption("Drone HP", () => _duelManager.DroneHp, _ => { });
 			AddOption("Player HP", () => _duelManager.PlayerHp, _ => { });
+			AddOption("Меч активирован", () => _duelManager.IsSaberActivated, _ => { });
 			AddButton("Добить дрона", () => _duelManager.SetDroneHp(0));
 			AddButton("Добить игрока", () => _duelManager.SetPlayerHp(0));
 			AddButton("Сбросить дуэль", ResetDuel);

@@ -15,6 +15,7 @@ namespace Lightsaber.Game
 
 		[Inject] private DroneSettings _settings;
 		[Inject] private DiContainer _container;
+		[Inject] private IDroneDuelManagerReadOnly _duelManager;
 
 		// Куда летят снаряды — ориентир игрока (пока камера хоста, см. docs/features/6_DroneDuel.md).
 		[SerializeField] private Transform _playerTarget;
@@ -60,7 +61,13 @@ namespace Lightsaber.Game
 			_timeUntilNextShot -= Time.deltaTime;
 			if (_timeUntilNextShot <= 0f)
 			{
-				Fire();
+				// До первого включения клинка (IsSaberActivated) бот летает, но не стреляет —
+				// таймер при этом не копится, выстрел будет сразу после активации, без запаса.
+				if (_duelManager.IsSaberActivated)
+				{
+					Fire();
+				}
+
 				_timeUntilNextShot = _settings.FireInterval;
 			}
 		}

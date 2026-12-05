@@ -26,7 +26,8 @@ namespace Lightsaber.Cheats
 			AddButton("Удар по клинку (Deflected)", () => NotifyFeedback(SaberFeedbackEvent.Deflected));
 			AddButton("Урон игроку (Hit)", () => NotifyFeedback(SaberFeedbackEvent.Hit));
 			AddButton("Вкл/выкл клинка", ToggleIgnition);
-			AddButton("Калибровать", Calibrate);
+			AddButton("Калибровать (поза 1)", Calibrate);
+			AddButton("Калибровать (поза 3)", CalibrateForPose3);
 		}
 
 		// Ищем лениво по кнопке, а не кэшируем при Initialize — сцена TestLightsaber может быть
@@ -67,6 +68,17 @@ namespace Lightsaber.Cheats
 			}
 
 			_registry.Players[0].Calibrate();
+		}
+
+		private void CalibrateForPose3()
+		{
+			if (_registry.Players.Count == 0)
+			{
+				Debug.LogWarning("[TestLightsaberCheatTab] Клинок не найден — открой сцену TestLightsaber.");
+				return;
+			}
+
+			_registry.Players[0].CalibrateForPose3();
 		}
 	}
 }

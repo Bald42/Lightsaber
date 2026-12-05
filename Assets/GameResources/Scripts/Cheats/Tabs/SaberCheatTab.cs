@@ -22,7 +22,8 @@ namespace Lightsaber.Cheats
 				return;
 			}
 
-			AddButton("Calibrate", Calibrate);
+			AddButton("Calibrate (поза 1)", Calibrate);
+			AddButton("Calibrate (поза 3)", CalibrateForPose3);
 			AddButton("Reset calibration", ResetCalibration);
 
 			AddOption("Freeze saber", () => _isFrozen, SetFrozen);
@@ -39,6 +40,14 @@ namespace Lightsaber.Cheats
 			foreach (SaberView view in _registry.Players)
 			{
 				view.Calibrate();
+			}
+		}
+
+		private void CalibrateForPose3()
+		{
+			foreach (SaberView view in _registry.Players)
+			{
+				view.CalibrateForPose3();
 			}
 		}
 

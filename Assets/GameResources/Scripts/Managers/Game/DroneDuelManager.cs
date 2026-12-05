@@ -10,10 +10,12 @@ namespace Lightsaber.Game
 	{
 		public int DroneHp { get; private set; }
 		public int PlayerHp { get; private set; }
+		public bool IsSaberActivated { get; private set; }
 
 		public event Action DroneDamaged;
 		public event Action PlayerDamaged;
 		public event Action Deflected;
+		public event Action SaberActivated;
 
 		private readonly DroneSettings _settings;
 
@@ -45,6 +47,21 @@ namespace Lightsaber.Game
 			Debug.Log("[DroneDuel] Меч отбил снаряд");
 		}
 
+		// Бот начинает стрелять только после первого включения клинка (SaberView.ToggleIgnition) —
+		// одноразовая защёлка: повторные включения/выключения клинка её не трогают, только
+		// ResetDuel возвращает в неактивное состояние (для повторных тестов читом).
+		public void ActivateSaber()
+		{
+			if (IsSaberActivated)
+			{
+				return;
+			}
+
+			IsSaberActivated = true;
+			SaberActivated?.Invoke();
+			Debug.Log("[DroneDuel] Меч активирован, бот начинает стрелять");
+		}
+
 		// Для чита «Добить» — выставить HP напрямую, без привязки к DamageToDrone/DamageToPlayer.
 		public void SetDroneHp(int value)
 		{
@@ -64,6 +81,7 @@ namespace Lightsaber.Game
 		{
 			DroneHp = _settings.DroneHp;
 			PlayerHp = _settings.PlayerHp;
+			IsSaberActivated = false;
 		}
 	}
 }

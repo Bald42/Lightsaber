@@ -17,12 +17,19 @@ namespace Lightsaber.Game
 		public Quaternion LastProcessedRotation { get; private set; } = Quaternion.identity;
 		public bool IsFrozen { get; set; }
 		public bool IsCalibrated { get; private set; }
-		public bool IsIgnited { get; private set; } = true;
+		public bool IsIgnited { get; private set; }
 		public bool IsPhoneModelVisible { get; private set; }
 		public ISaberFeedbackReceiver Feedback { get; private set; }
 
+		// Поза 3 (боевая нейтраль): клинок (Vector3.up рукояти) вертикален, по нему калибровку не
+		// сделать (нет горизонтальной составляющей) — берём боковую ось, она горизонтальна.
+		// Right давал экран влево вместо вправо (зеркально, знак перепутан) — Left.
+		// Как и остальные геометрические константы в этом файле — подбирается вживую на устройстве.
+		private static readonly Vector3 POSE_3_CALIBRATION_AXIS = Vector3.left;
+
 		[Inject] private SaberSettings _settings;
 		[Inject] private ISaberPlayerRegistry _registry;
+		[Inject] private IDroneDuelManager _duelManager;
 
 		// Нужен только ради коллайдера: его выключаем вместе с клинком (ToggleIgnition).
 		[SerializeField] private Transform _bladeTransform;
@@ -38,30 +45,39 @@ namespace Lightsaber.Game
 		private const float TRANSIENT_HINT_SECONDS = 2f;
 		private const float IGNITE_ANIMATION_SECONDS = 0.25f;
 
-		// Первые пакеты после Input.gyro.enabled = true (SaberPlayerNetwork) гироскоп ещё не
-		// устоялся (сенсор-фьюжн Android не успевает сойтись) — калибровка по ним вслепую
-		// может промахнуться. Ждём немного перед первой попыткой автокалибровки.
-		private const float AUTO_CALIBRATION_DELAY_SECONDS = 0.3f;
-		private const string NOT_CALIBRATED_HINT = "Не откалибровано: телефон на стол экраном вверх, " +
-			"динамиком к монитору, или Calibrate в читах";
-		private const string FAILED_HINT = "Калибровка не прошла: клинок почти вертикальный, положи телефон на стол";
+		private const string NOT_CALIBRATED_HINT = "Не откалибровано: включи клинок кнопкой громкости " +
+			"(или Calibrate в читах)";
+		private const string FAILED_HINT = "Калибровка не прошла: выбранная ось почти вертикальна, смени позу";
 		private const string SUCCESS_HINT = "Откалибровано";
 
 		private SaberRotationProcessor _processor;
 		private Rigidbody _rigidbody;
 		private Collider _bladeCollider;
 		private Coroutine _igniteCoroutine;
-		private bool _hasAutoCalibrated;
-		private float _firstPacketTime = -1f;
 		private GUIStyle _hintStyle;
 		private string _transientHint;
 		private float _transientHintUntil;
 
 		// Модель телефона по умолчанию спрятана: в игре виден только меч (рукоять и клинок).
-		// Включается читом "Show phone model".
+		// Включается читом "Show phone model" (SaberCheatTab, только хост).
+		// Клинок стартует выключенным (см. IsIgnited) — синхронизируем визуал с этим состоянием сразу,
+		// а не ждём первого ToggleIgnition.
 		private void Awake()
 		{
 			SetPhoneModelVisible(false);
+
+			_bladeCollider = _bladeTransform != null ? _bladeTransform.GetComponent<Collider>() : null;
+			if (_bladeCollider != null)
+			{
+				_bladeCollider.enabled = false;
+			}
+
+			if (_bladePivotTransform != null)
+			{
+				Vector3 scale = _bladePivotTransform.localScale;
+				scale.y = 0f;
+				_bladePivotTransform.localScale = scale;
+			}
 		}
 
 		private void OnDestroy()
@@ -86,12 +102,10 @@ namespace Lightsaber.Game
 			_rigidbody.MoveRotation(smoothed);
 		}
 
-		// Временное упрощение ввода: пробел на хосте включает/выключает клинок (в идеале — свайп
-		// или кнопка громкости с телефона, см. docs/IDEAS.md, но это отдельная и непростая
-		// механика). Калибровка на Space больше не висит — она либо автоматическая, либо через
-		// "Calibrate" в чите (SaberCheatTab), поэтому клавиша освободилась без потери функции.
-		// Лежит здесь, а не в SaberPlayerNetwork, т.к. SaberView существует только на хосте (есть
-		// физическая клавиатура), а SaberPlayerNetwork — сетевой компонент телефона.
+		// Пробел на хосте — дублирует кнопку громкости с телефона (SaberPlayerNetwork.
+		// CmdVolumeButtonPressed), для отладки без телефона под рукой. Лежит здесь, а не в
+		// SaberPlayerNetwork, т.к. SaberView существует только на хосте (есть физическая
+		// клавиатура), а SaberPlayerNetwork — сетевой компонент телефона.
 		private void Update()
 		{
 			if (Input.GetKeyDown(KeyCode.Space))
@@ -138,11 +152,25 @@ namespace Lightsaber.Game
 			Feedback = feedbackReceiver;
 		}
 
+		// Поза 1: телефон на столе, динамик к монитору, клинок горизонтален. Используется
+		// читами/TestLightsaberBootstrap, в боевом включении клинка не участвует (см. CalibrateForPose3).
 		public void Calibrate()
+		{
+			TryCalibrate(Vector3.up);
+		}
+
+		// Поза 3 (боевая нейтраль): экран вправо, динамик вверх, кнопки громкости вперёд.
+		// Этим калибруемся при включении клинка кнопкой громкости (ToggleIgnition).
+		public void CalibrateForPose3()
+		{
+			TryCalibrate(POSE_3_CALIBRATION_AXIS);
+		}
+
+		private void TryCalibrate(Vector3 localAxis)
 		{
 			_processor ??= new SaberRotationProcessor(_settings);
 
-			if (_processor.Calibrate(LastRawAttitude))
+			if (_processor.Calibrate(LastRawAttitude, localAxis))
 			{
 				IsCalibrated = true;
 				ShowTransientHint(SUCCESS_HINT);
@@ -150,8 +178,7 @@ namespace Lightsaber.Game
 			}
 
 			ShowTransientHint(FAILED_HINT);
-			Debug.LogWarning("[SaberView] Калибровка пропущена: клинок почти вертикален. " +
-				"Положи телефон на стол экраном вверх, динамиком к монитору.");
+			Debug.LogWarning("[SaberView] Калибровка пропущена: выбранная ось почти вертикальна.");
 		}
 
 		public void ResetCalibration()
@@ -166,25 +193,6 @@ namespace Lightsaber.Game
 			_processor ??= new SaberRotationProcessor(_settings);
 
 			LastRawAttitude = rawAttitude;
-
-			// Автокалибровка (docs/IDEAS.md, "Калибровка автоматически на старте"): считаем, что
-			// телефон в этот момент лежит в позе 1, и калибруемся сами, без пробела/чита. Ждём
-			// AUTO_CALIBRATION_DELAY_SECONDS с первого пакета — даём гироскопу устояться. Одна
-			// попытка: не получилось — дальше калибровка только руками. Уже откалиброванный меч
-			// (например, тестовая сцена калибруется сама по позе 1 и стартует в позе 3) не трогаем.
-			if (!_hasAutoCalibrated && !IsCalibrated)
-			{
-				if (_firstPacketTime < 0f)
-				{
-					_firstPacketTime = Time.time;
-				}
-				else if (Time.time - _firstPacketTime >= AUTO_CALIBRATION_DELAY_SECONDS)
-				{
-					_hasAutoCalibrated = true;
-					Calibrate();
-				}
-			}
-
 			LastProcessedRotation = _processor.Process(rawAttitude, rotationRate);
 		}
 
@@ -207,7 +215,8 @@ namespace Lightsaber.Game
 			_transientHintUntil = Time.time + TRANSIENT_HINT_SECONDS;
 		}
 
-		// Короткое сообщение (успех/неудача) важнее постоянного; без калибровки висит инструкция.
+		// Короткое сообщение (успех/неудача) важнее постоянного; без калибровки висит инструкция —
+		// но только если клинок включён, иначе до первого включения она висела бы без повода.
 		private string CurrentHint()
 		{
 			if (Time.time < _transientHintUntil)
@@ -215,13 +224,14 @@ namespace Lightsaber.Game
 				return _transientHint;
 			}
 
-			return IsCalibrated ? null : NOT_CALIBRATED_HINT;
+			return IsIgnited && !IsCalibrated ? NOT_CALIBRATED_HINT : null;
 		}
 
 		// Коллайдер выключаем сразу, а не по концу анимации — для прототипа не важно, что на
 		// середине выезда клинок уже/еще не блокирует: геймплейных последствий не считаем.
 		// Пока крутится анимация (_igniteCoroutine != null) — повторный тоггл игнорируем, иначе
-		// повторное нажатие (пробел или чит) обрывает анимацию на середине и запускает реверс.
+		// повторное нажатие (пробел, кнопка громкости или чит) обрывает анимацию на середине и
+		// запускает реверс.
 		public void ToggleIgnition()
 		{
 			if (_igniteCoroutine != null)
@@ -240,6 +250,15 @@ namespace Lightsaber.Game
 			_igniteCoroutine = StartCoroutine(AnimateIgnition(IsIgnited));
 
 			Feedback?.Notify(IsIgnited ? SaberFeedbackEvent.PowerOn : SaberFeedbackEvent.PowerOff);
+
+			// Калибруемся заново при каждом включении (поза 3, боевая нейтраль) — выключение калибровку
+			// не трогает. Активация дрона — одноразовая защёлка внутри DroneDuelManager, повторные
+			// включения/выключения клинка её не трогают.
+			if (IsIgnited)
+			{
+				CalibrateForPose3();
+				_duelManager.ActivateSaber();
+			}
 		}
 
 		// Скейлим только Y у _bladePivotTransform (родитель _bladeTransform, сдвинутый в основание

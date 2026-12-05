@@ -54,6 +54,18 @@ namespace Lightsaber.Network
 		{
 			base.OnStartLocalPlayer();
 			Input.gyro.enabled = true;
+			AndroidVolumeKeyBridge.KeyPressed += HandleVolumeKeyPressed;
+
+			// Кнопки громкости перехвачены (AndroidVolumeKeyBridge) и больше не меняют громкость
+			// сами — фиксируем её один раз здесь, иначе телефон останется на том уровне, что был
+			// до запуска игры (хоть 0, хоть максимум).
+			AndroidVolume.Apply();
+		}
+
+		public override void OnStopLocalPlayer()
+		{
+			base.OnStopLocalPlayer();
+			AndroidVolumeKeyBridge.KeyPressed -= HandleVolumeKeyPressed;
 		}
 
 		private void Update()
@@ -87,6 +99,11 @@ namespace Lightsaber.Network
 			}
 		}
 
+		private void HandleVolumeKeyPressed(VolumeKeyDirection direction)
+		{
+			CmdVolumeButtonPressed(direction);
+		}
+
 		// Канал Unreliable: пакет может потеряться без ретрансляции — это ок,
 		// следующий придёт через 1/sendRateHz секунды, ждать подтверждения смысла нет.
 		[Command(channel = Channels.Unreliable)]
@@ -103,6 +120,16 @@ namespace Lightsaber.Network
 		private void CmdRequestReturnToLobby(string lobbySceneName)
 		{
 			NetworkManager.singleton.ServerChangeScene(lobbySceneName);
+		}
+
+		// Кнопка громкости с телефона (AndroidVolumeKeyBridge) — обе (вверх/вниз) делают одно и то
+		// же: вкл/выкл клинка. Направление пока только логируем — различать их (например, для
+		// зажатия) оставили на будущее, см. docs/IDEAS.md.
+		[Command]
+		private void CmdVolumeButtonPressed(VolumeKeyDirection direction)
+		{
+			Debug.Log($"[SaberPlayerNetwork] Кнопка громкости: {direction}");
+			_saberView?.ToggleIgnition();
 		}
 	}
 }

@@ -7,8 +7,9 @@ namespace Lightsaber.Game
 	// меч = калибровка * поправкаМира * конвертация(raw) * поправкаХвата
 	public class SaberRotationProcessor
 	{
-		// Клинок ближе 30° к вертикали: по нему не понять сторону света, калибровку пропускаем.
-		private const float MIN_BLADE_HORIZONTAL = 0.5f;
+		// Выбранная для калибровки ось ближе 30° к вертикали: по ней не понять сторону света,
+		// калибровку пропускаем.
+		private const float MIN_REFERENCE_HORIZONTAL = 0.5f;
 
 		// Поворот мира, умножается слева: у гироскопа Android небо по оси Z, у Unity по Y.
 		// Это факт систем координат, а не настройка, — поэтому константа, а не поле в SaberSettings.
@@ -28,14 +29,16 @@ namespace Lightsaber.Game
 		}
 
 		// Калибровка меняет только поворот вокруг вертикали (docs/features/4_SaberRotation.md, п.4).
-		// Делается в позе 1: телефон на столе, динамик к монитору. Клинок горизонтален,
-		// его проекцию на пол доворачиваем на CalibrationTargetYaw.
-		public bool Calibrate(Quaternion currentRawAttitude)
+		// localAxis — какая локальная ось рукояти горизонтальна в текущей позе хвата (Vector3.up —
+		// поза 1, клинок горизонтален; Vector3.right — поза 3, клинок вертикален, горизонтальна
+		// боковая ось, см. SaberView.CalibrateForPose3). Её проекцию на пол доворачиваем на
+		// CalibrationTargetYaw.
+		public bool Calibrate(Quaternion currentRawAttitude, Vector3 localAxis)
 		{
-			Vector3 blade = Uncalibrated(currentRawAttitude) * Vector3.up;
-			Vector3 bladeFlat = new Vector3(blade.x, 0f, blade.z);
+			Vector3 reference = Uncalibrated(currentRawAttitude) * localAxis;
+			Vector3 referenceFlat = new Vector3(reference.x, 0f, reference.z);
 
-			if (bladeFlat.magnitude < MIN_BLADE_HORIZONTAL)
+			if (referenceFlat.magnitude < MIN_REFERENCE_HORIZONTAL)
 			{
 				return false;
 			}
@@ -43,7 +46,7 @@ namespace Lightsaber.Game
 			// SignedAngle вокруг Vector3.up, а не FromToRotation: при развороте ровно на 180°
 			// FromToRotation может выбрать ось наклона вместо вертикали.
 			Vector3 target = Quaternion.Euler(0f, _settings.CalibrationTargetYaw, 0f) * Vector3.forward;
-			float yaw = Vector3.SignedAngle(bladeFlat, target, Vector3.up);
+			float yaw = Vector3.SignedAngle(referenceFlat, target, Vector3.up);
 			_calibrationYaw = Quaternion.AngleAxis(yaw, Vector3.up);
 			return true;
 		}

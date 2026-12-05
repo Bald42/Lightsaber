@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Заменяем стандартную UnityPlayerActivity на свою: tools:node="replace" убирает
+             оригинальную декларацию (которую Unity всё равно подставляет при сборке) и ставит
+             вместо неё эту же активность с перехватом кнопок громкости. Тема/intent-filter/
+             meta-data скопированы без изменений из UnityManifest.xml текущей версии Unity. -->
+        <activity android:name="com.lightsaber.volumekey.VolumeKeyActivity"
+                  android:theme="@style/UnityThemeSelector"
+                  tools:node="replace">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+        </activity>
+    </application>
+</manifest>

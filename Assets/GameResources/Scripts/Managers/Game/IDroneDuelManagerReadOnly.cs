@@ -6,9 +6,11 @@ namespace Lightsaber.Game
 	{
 		int DroneHp { get; }
 		int PlayerHp { get; }
+		bool IsSaberActivated { get; }
 
 		event Action DroneDamaged;
 		event Action PlayerDamaged;
 		event Action Deflected;
+		event Action SaberActivated;
 	}
 }

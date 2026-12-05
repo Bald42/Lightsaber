@@ -36,6 +36,11 @@ namespace Lightsaber.Cheats
 				value => SaberFeedbackPlayer.SwingVolumeMultiplier = value);
 			AddOption("Кулдаун перевзвода вжуха, с", () => SaberFeedbackPlayer.SwingRetriggerCooldownSeconds,
 				value => SaberFeedbackPlayer.SwingRetriggerCooldownSeconds = value);
+
+			// Кнопки громкости перехвачены игрой (не крутят системную громкость) — фиксируем её
+			// сами. Сеттер сразу применяет на устройстве, отдельной кнопки "применить" не нужно.
+			AddOption("Громкость медиа, %", () => AndroidVolume.MediaVolumePercent,
+				value => AndroidVolume.MediaVolumePercent = value);
 		}
 	}
 }
