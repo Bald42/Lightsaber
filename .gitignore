@@ -41,3 +41,7 @@
 # OS generated
 .DS_Store
 Thumbs.db
+
+# Unity Test Framework (служебные файлы замеров, создаются при сборке)
+Assets/Resources/PerformanceTestRun*.json
+Assets/Resources/PerformanceTestRun*.json.meta

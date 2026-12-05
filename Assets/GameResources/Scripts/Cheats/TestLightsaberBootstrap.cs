@@ -8,9 +8,11 @@ namespace Lightsaber.Cheats
 	// Живёт только в сцене TestLightsaber (docs/features/7_SaberFeedback.md) — сводит клинок
 	// (SaberView) и фидбек (SaberFeedbackPlayer) напрямую, без сети и без Mirror: в бою это делают
 	// SaberPlayerNetwork (на телефоне) и OnStartServer в SaberPlayerNetwork (на хосте).
-	// Источник вращения зависит от роли: на телефоне — настоящий гироскоп, на хосте/в редакторе
-	// гироскопа нет — симулируем мышью: каждая кнопка крутит ровно одну ось (ЛКМ — кивок, ПКМ —
-	// завал, СКМ — кручение), чтобы можно было погонять оси по отдельности, не мешая друг другу.
+	// Источник вращения зависит от роли: на телефоне — настоящий гироскоп (тот же поворот, что в бою,
+	// только без хоста), на хосте/в редакторе гироскопа нет — симулируем мышью: каждая кнопка крутит
+	// ровно одну ось самого телефона (ЛКМ — короткая сторона, ПКМ — сквозь экран, СКМ — длинная
+	// сторона, она же ось клинка), как крутил бы настоящий телефон. Старт симуляции — поза 3
+	// (боевая нейтраль: клинок вертикально, экран вбок).
 	public class TestLightsaberBootstrap : MonoBehaviour
 	{
 		private const int MOUSE_BUTTON_COUNT = 3;
@@ -20,18 +22,20 @@ namespace Lightsaber.Cheats
 		// ощущался заметно медленнее реального взмаха телефоном. Поэтому берём сырой сдвиг
 		// Input.mousePosition между кадрами напрямую — он не зависит от настроек Input Manager.
 		private const float MOUSE_DEG_PER_PIXEL = 1.5f;
-		private const float MAX_PITCH_DEG = 80f;
+
+		// Поворот в "Unity-осях" (см. ToRawAttitude). Поза 1 — телефон на столе экраном вверх,
+		// динамиком к монитору: клинок горизонтально. Поза 3 — боевая нейтраль: клинок вертикально,
+		// экран смотрит вбок (вправо от камеры). Числа подобраны прогоном через SaberRotationProcessor.
+		private static readonly Quaternion POSE_1_ATTITUDE = Quaternion.identity;
+		private static readonly Quaternion POSE_3_ATTITUDE = Quaternion.Euler(0f, 0f, 90f) * Quaternion.Euler(-90f, 0f, 0f);
 
 		[SerializeField] private SaberView _saberView;
 		[SerializeField] private SaberFeedbackPlayer _feedbackPlayer;
 
 		[Inject] private readonly INetworkRoleManagerReadOnly _networkRoleManager;
 
-		private float _mousePitchDeg;
-		private float _mouseRollDeg;
-		private float _mouseYawDeg;
+		private Quaternion _mouseAttitude = POSE_3_ATTITUDE;
 		private Vector3 _lastMousePosition;
-		private bool _wasArmed = true;
 
 		private void Start()
 		{
@@ -44,7 +48,14 @@ namespace Lightsaber.Cheats
 			if (_networkRoleManager.CurrentRole == NetworkRole.Client)
 			{
 				Input.gyro.enabled = true;
+				return;
 			}
+
+			// Калибровка работает только в позе 1 (клинок горизонтален), автокалибровка SaberView
+			// в позе 3 промахнулась бы. Поэтому калибруем сами по позе 1 и сразу переходим в позу 3.
+			_saberView.ApplyRawAttitude(ToRawAttitude(POSE_1_ATTITUDE), Vector3.zero);
+			_saberView.Calibrate();
+			_mouseAttitude = POSE_3_ATTITUDE;
 		}
 
 		private void Update()
@@ -65,34 +76,22 @@ namespace Lightsaber.Cheats
 			}
 
 			_saberView.ApplyRawAttitude(rawAttitude, rotationRate);
-			LogArmedTransition();
-		}
-
-		// Временная диагностика (не для боевого пути — живёт только в TestLightsaber): лог только
-		// на смену armed-статуса (не спамим каждый кадр), с позой клинка в этот момент — проверяем
-		// версию "вжух зависит от положения клинка" из обсуждения в чате: если дело в позе, она
-		// будет похожей раз за разом в момент срабатывания; если нет — будет разной.
-		private void LogArmedTransition()
-		{
-			bool isArmed = _feedbackPlayer.CanTriggerSwing;
-			if (isArmed == _wasArmed)
-				return;
-
-			Debug.Log($"[TestLightsaberBootstrap] armed: {_wasArmed} -> {isArmed}, " +
-				$"сглаженная скорость={_feedbackPlayer.SmoothedSwingSpeedDegPerSec:F0}°/с, " +
-				$"поза клинка={_saberView.LastProcessedRotation.eulerAngles}");
-			_wasArmed = isArmed;
 		}
 
 		// SaberRotationProcessor ждёт "сырой" (ещё не сконвертированный в Unity) attitude — ровно
 		// такой же формат отдаёт Input.gyro.attitude на телефоне. ConvertToUnity внутри процессора
 		// меняет знак z/w; эта замена сама себе обратна, поэтому чтобы получить "сырой" attitude из
-		// желаемого поворота в Unity-осях (кивок/завал/кручение), достаточно применить ту же замену
-		// знака ещё раз.
-		//
-		// Каждая кнопка мыши крутит ровно одну ось — так проще гонять оси по отдельности и видеть,
-		// какая из них влияет на звук/картинку, не путая их вместе (как было при одной кнопке на
-		// обе оси сразу).
+		// желаемого поворота в Unity-осях, достаточно применить ту же замену знака ещё раз.
+		private static Quaternion ToRawAttitude(Quaternion unityAttitude)
+		{
+			return new Quaternion(unityAttitude.x, unityAttitude.y, -unityAttitude.z, -unityAttitude.w);
+		}
+
+		// Каждая кнопка мыши крутит ровно одну ось телефона: так проще гонять оси по отдельности
+		// и видеть, какая из них влияет на звук/картинку. Дельта поворота умножается справа — это
+		// поворот в осях самого телефона, как и у настоящего гироскопа (rotationRate тоже в осях
+		// телефона). Поэтому в позе 3 ЛКМ наклоняет клинок вбок, ПКМ — к камере, СКМ крутит вокруг
+		// клинка — так же, как повёл бы себя настоящий телефон в этой позе.
 		private (Quaternion rawAttitude, Vector3 rotationRate) ReadMouseInput()
 		{
 			for (int button = 0; button < MOUSE_BUTTON_COUNT; button++)
@@ -103,9 +102,7 @@ namespace Lightsaber.Cheats
 				}
 			}
 
-			float pitchDeltaDeg = 0f;
-			float rollDeltaDeg = 0f;
-			float yawDeltaDeg = 0f;
+			Vector3 angleDeltaDeg = Vector3.zero;
 
 			bool anyButtonHeld = Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2);
 			if (anyButtonHeld)
@@ -114,40 +111,35 @@ namespace Lightsaber.Cheats
 
 				if (Input.GetMouseButton(0))
 				{
-					pitchDeltaDeg = deltaDeg;
-					_mousePitchDeg = Mathf.Clamp(_mousePitchDeg + pitchDeltaDeg, -MAX_PITCH_DEG, MAX_PITCH_DEG);
+					angleDeltaDeg.x = deltaDeg;
 				}
 
 				if (Input.GetMouseButton(1))
 				{
-					rollDeltaDeg = deltaDeg;
-					_mouseRollDeg += rollDeltaDeg;
+					angleDeltaDeg.z = deltaDeg;
 				}
 
 				if (Input.GetMouseButton(2))
 				{
-					yawDeltaDeg = deltaDeg;
-					_mouseYawDeg += yawDeltaDeg;
+					angleDeltaDeg.y = deltaDeg;
 				}
 
 				_lastMousePosition = Input.mousePosition;
 			}
 
-			Quaternion unitySpace = Quaternion.Euler(_mousePitchDeg, _mouseYawDeg, _mouseRollDeg);
-			Quaternion rawAttitude = new Quaternion(unitySpace.x, unitySpace.y, -unitySpace.z, -unitySpace.w);
+			_mouseAttitude = (_mouseAttitude * Quaternion.Euler(angleDeltaDeg)).normalized;
 
 			// Скорость считаем прямо из сдвига мыши за кадр, а не через угол между соседними
 			// attitude (Quaternion.Inverse(prev)*current + ToAngleAxis): на почти единичных
 			// поворотах такой пересчёт шумит — на высоком fps и дробном пиксельном дребезге мыши
 			// давал то 0, то десятки тысяч °/с, из-за чего вжух срабатывал почти у самого порога
 			// и был еле слышен. Прямой счёт по пройденным градусам/времени такого шума не даёт.
-			Vector3 angleDeltaDeg = new Vector3(pitchDeltaDeg, yawDeltaDeg, rollDeltaDeg);
 			float speedDegPerSec = Time.deltaTime > 0f ? angleDeltaDeg.magnitude / Time.deltaTime : 0f;
 			Vector3 rotationRate = speedDegPerSec > 0f
 				? angleDeltaDeg.normalized * (speedDegPerSec * Mathf.Deg2Rad)
 				: Vector3.zero;
 
-			return (rawAttitude, rotationRate);
+			return (ToRawAttitude(_mouseAttitude), rotationRate);
 		}
 	}
 }

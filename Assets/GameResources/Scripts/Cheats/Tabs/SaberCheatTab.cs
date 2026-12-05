@@ -13,7 +13,6 @@ namespace Lightsaber.Cheats
 		[Inject] private readonly INetworkRoleManagerReadOnly _networkRoleManager;
 
 		private bool _isFrozen;
-		private bool _isPhoneModelVisible = true;
 
 		// Весь чит — только на хосте, с телефона эти цифры читать неудобно.
 		public override void Initialize()
@@ -27,7 +26,7 @@ namespace Lightsaber.Cheats
 			AddButton("Reset calibration", ResetCalibration);
 
 			AddOption("Freeze saber", () => _isFrozen, SetFrozen);
-			AddOption("Show phone model", () => _isPhoneModelVisible, SetPhoneModelVisible);
+			AddOption("Show phone model", () => FirstPlayer != null && FirstPlayer.IsPhoneModelVisible, SetPhoneModelVisible);
 
 			AddOption("Raw attitude", () => FormatQuaternion(FirstPlayer?.LastRawAttitude), _ => { });
 			AddOption("Processed rotation", () => FormatQuaternion(FirstPlayer?.LastProcessedRotation), _ => { });
@@ -62,7 +61,6 @@ namespace Lightsaber.Cheats
 
 		private void SetPhoneModelVisible(bool value)
 		{
-			_isPhoneModelVisible = value;
 			foreach (SaberView view in _registry.Players)
 			{
 				view.SetPhoneModelVisible(value);

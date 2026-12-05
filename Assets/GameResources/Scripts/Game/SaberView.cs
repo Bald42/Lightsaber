@@ -18,13 +18,18 @@ namespace Lightsaber.Game
 		public bool IsFrozen { get; set; }
 		public bool IsCalibrated { get; private set; }
 		public bool IsIgnited { get; private set; } = true;
+		public bool IsPhoneModelVisible { get; private set; }
 		public ISaberFeedbackReceiver Feedback { get; private set; }
 
 		[Inject] private SaberSettings _settings;
 		[Inject] private ISaberPlayerRegistry _registry;
 
-		// Не цель поворота — нужен только чтобы не прятать клинок при "Show phone model".
+		// Нужен только ради коллайдера: его выключаем вместе с клинком (ToggleIgnition).
 		[SerializeField] private Transform _bladeTransform;
+
+		// Рендереры модели телефона (корпус и экран) — нужны для тестов калибровки. Явный список, а не
+		// "все рендереры в детях": иначе вместе с телефоном спрятались бы рукоять и клинок.
+		[SerializeField] private Renderer[] phoneModelRenderers;
 
 		// Отдельный родитель над _bladeTransform, сдвинутый в рукоять — скейлим по Y только его,
 		// чтобы лезвие выезжало из рукояти, а не росло от середины в обе стороны.
@@ -51,6 +56,13 @@ namespace Lightsaber.Game
 		private GUIStyle _hintStyle;
 		private string _transientHint;
 		private float _transientHintUntil;
+
+		// Модель телефона по умолчанию спрятана: в игре виден только меч (рукоять и клинок).
+		// Включается читом "Show phone model".
+		private void Awake()
+		{
+			SetPhoneModelVisible(false);
+		}
 
 		private void OnDestroy()
 		{
@@ -158,8 +170,9 @@ namespace Lightsaber.Game
 			// Автокалибровка (docs/IDEAS.md, "Калибровка автоматически на старте"): считаем, что
 			// телефон в этот момент лежит в позе 1, и калибруемся сами, без пробела/чита. Ждём
 			// AUTO_CALIBRATION_DELAY_SECONDS с первого пакета — даём гироскопу устояться. Одна
-			// попытка: не получилось — дальше калибровка только руками.
-			if (!_hasAutoCalibrated)
+			// попытка: не получилось — дальше калибровка только руками. Уже откалиброванный меч
+			// (например, тестовая сцена калибруется сама по позе 1 и стартует в позе 3) не трогаем.
+			if (!_hasAutoCalibrated && !IsCalibrated)
 			{
 				if (_firstPacketTime < 0f)
 				{
@@ -175,18 +188,16 @@ namespace Lightsaber.Game
 			LastProcessedRotation = _processor.Process(rawAttitude, rotationRate);
 		}
 
-		// Прячет визуал "телефонной" части (корпус + ScreenFace); клинок остаётся виден
-		// и крутится вместе с остальным объектом в любом случае — это чисто про видимость.
+		// Прячет визуал "телефонной" части (корпус + ScreenFace); рукоять и клинок остаются видны и
+		// крутятся вместе с остальным объектом в любом случае — это чисто про видимость. Коллайдеры
+		// не трогаем: по корпусу по-прежнему считаются попадания.
 		public void SetPhoneModelVisible(bool isVisible)
 		{
-			foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
-			{
-				if (_bladeTransform != null && renderer.transform == _bladeTransform)
-				{
-					continue;
-				}
+			IsPhoneModelVisible = isVisible;
 
-				renderer.enabled = isVisible;
+			foreach (Renderer phoneRenderer in phoneModelRenderers)
+			{
+				phoneRenderer.enabled = isVisible;
 			}
 		}
 

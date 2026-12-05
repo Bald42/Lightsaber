@@ -44,7 +44,7 @@ namespace Lightsaber.Core
 		{
 			OnLoadLobby();
 		}
-		
+
 		private void OnLoadLobby()
 		{
 			ScenesLoader.LoadScene(lobbySceneIndex);
