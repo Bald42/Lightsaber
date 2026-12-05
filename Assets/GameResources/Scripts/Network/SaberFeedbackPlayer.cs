@@ -123,7 +123,9 @@ namespace Lightsaber.Network
 				case SaberFeedbackEvent.Deflected:
 					if (SaberFeedbackPrefs.IsVibrationEnabled)
 					{
+#if UNITY_ANDROID && !UNITY_EDITOR
 						Handheld.Vibrate();
+#endif
 					}
 
 					if (SaberFeedbackPrefs.IsFlashEnabled)
